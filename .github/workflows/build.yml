@@ -12,33 +12,42 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+
     steps:
       - uses: actions/checkout@v4
 
       - name: Extract ZIP
-        run: unzip -q SpeedPoint-Android-v1.0.18-Migration-Kit.zip -d project
+        run: |
+          unzip -q SpeedPoint-Android-v1.0.18-Migration-Kit.zip -d project
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
-      - name: Install SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Prepare Android SDK
+        run: |
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDK" --licenses >/dev/null || true
+          "$SDK" "platforms;android-35" "build-tools;35.0.0"
 
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
       - name: Build APK
-        working-directory: project
-        run: gradle --no-daemon :app:assembleDebug
+        run: |
+          ROOT=$(find project -name settings.gradle -o -name settings.gradle.kts | head -n 1)
+          test -n "$ROOT"
+          cd "$(dirname "$ROOT")"
+          gradle --no-daemon :app:assembleDebug
 
       - name: Prepare APK
-        run: cp project/app/build/outputs/apk/debug/app-debug.apk SpeedPoint-POS.apk
+        run: |
+          APK=$(find project -name app-debug.apk | head -n 1)
+          test -n "$APK"
+          cp "$APK" SpeedPoint-POS.apk
 
       - uses: actions/upload-artifact@v4
         with:
